@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Image Scraper</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --border:#2a2f3a;
+    --text:#e6e9ef; --muted:#8b93a3; --accent:#4f8cff; --accent2:#3a6fd6;
+    --good:#39d98a; --danger:#ff5c6c; --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);}
+  header{padding:20px 24px;border-bottom:1px solid var(--border);background:var(--panel);}
+  h1{margin:0;font-size:18px;font-weight:600;letter-spacing:.2px}
+  h1 span{color:var(--muted);font-weight:400}
+  .wrap{max-width:1280px;margin:0 auto;padding:24px}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input[type=text],input[type=number]{background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    padding:11px 13px;border-radius:10px;font-size:14px;outline:none}
+  input[type=text]:focus,input[type=number]:focus{border-color:var(--accent)}
+  #url{flex:1;min-width:280px}
+  button{background:var(--accent);color:#fff;border:0;padding:11px 18px;border-radius:10px;font-size:14px;
+    font-weight:600;cursor:pointer;transition:.15s}
+  button:hover{background:var(--accent2)}
+  button.ghost{background:var(--panel2);border:1px solid var(--border);color:var(--text)}
+  button.ghost:hover{border-color:var(--accent)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .opts{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;padding:14px;background:var(--panel);
+    border:1px solid var(--border);border-radius:var(--radius)}
+  .opt{display:flex;flex-direction:column;gap:5px}
+  .opt label{font-size:12px;color:var(--muted)}
+  .opt input[type=number]{width:96px}
+  .opt.check{flex-direction:row;align-items:center;gap:8px;align-self:flex-end;padding-bottom:8px}
+  .status{margin-top:18px;padding:14px 16px;background:var(--panel);border:1px solid var(--border);
+    border-radius:var(--radius);display:none}
+  .status.show{display:block}
+  .progress{height:6px;background:var(--panel2);border-radius:6px;overflow:hidden;margin-top:10px}
+  .progress > div{height:100%;background:var(--accent);width:0;transition:width .3s}
+  .statline{display:flex;gap:20px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+  .statline b{color:var(--text)}
+  .log{margin-top:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+    color:var(--muted);max-height:120px;overflow:auto;white-space:pre-wrap;line-height:1.5}
+  .toolbar{display:none;gap:12px;align-items:center;flex-wrap:wrap;margin:22px 0 14px}
+  .toolbar.show{display:flex}
+  .toolbar .count{font-size:14px;color:var(--muted)}
+  .toolbar .count b{color:var(--text)}
+  select{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:9px 11px;
+    border-radius:9px;font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;
+    position:relative;transition:.15s}
+  .card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  .thumb{aspect-ratio:4/3;background:
+      linear-gradient(45deg,#141821 25%,transparent 25%,transparent 75%,#141821 75%),
+      linear-gradient(45deg,#141821 25%,#1b2029 25%,#1b2029 75%,#141821 75%);
+    background-size:18px 18px;background-position:0 0,9px 9px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .thumb img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+  .card .cb{position:absolute;top:10px;left:10px;width:22px;height:22px;cursor:pointer;accent-color:var(--accent)}
+  .badge{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;
+    padding:3px 7px;border-radius:6px;text-transform:uppercase;letter-spacing:.4px}
+  .meta{padding:10px 12px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+  .meta .dim{color:var(--text);font-weight:600;font-size:13px}
+  .meta a{color:var(--muted);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .meta a:hover{color:var(--accent)}
+  .empty{text-align:center;color:var(--muted);padding:60px 20px;font-size:14px}
+  .err{color:var(--danger)}
+</style>
+</head>
+<body>
+<header><h1>Image Scraper <span>· pull usable assets from a site</span></h1></header>
+<div class="wrap">
+
+  <div class="bar">
+    <input id="url" type="text" placeholder="https://example.com" autocomplete="off" />
+    <button id="go">Scrape</button>
+    <button id="toggleOpts" class="ghost">Options</button>
+  </div>
+
+  <div class="opts" id="opts" style="display:none">
+    <div class="opt"><label>Max pages</label><input id="max_pages" type="number" value="25" min="1" max="200"/></div>
+    <div class="opt"><label>Max depth</label><input id="max_depth" type="number" value="2" min="0" max="5"/></div>
+    <div class="opt"><label>Min dimension (px, long edge)</label><input id="min_dimension" type="number" value="400" min="0"/></div>
+    <div class="opt"><label>Min size (KB)</label><input id="min_kb" type="number" value="15" min="0"/></div>
+    <div class="opt check"><input id="include_svg" type="checkbox" checked/><label>Include SVG</label></div>
+    <div class="opt check"><input id="same_domain" type="checkbox" checked/><label>Same domain only</label></div>
+  </div>
+
+  <div class="status" id="status">
+    <div class="statline">
+      <span>Status: <b id="s_status">–</b></span>
+      <span>Pages: <b id="s_pages">0</b></span>
+      <span>Images found: <b id="s_count">0</b></span>
+    </div>
+    <div class="progress"><div id="s_bar"></div></div>
+    <div class="log" id="s_log"></div>
+  </div>
+
+  <div class="toolbar" id="toolbar">
+    <span class="count"><b id="selCount">0</b> selected · <b id="totCount">0</b> found</span>
+    <button class="ghost" id="selAll">Select all</button>
+    <button class="ghost" id="selNone">Clear</button>
+    <select id="filterFmt"><option value="">All formats</option></select>
+    <select id="sortBy">
+      <option value="size">Sort: file size</option>
+      <option value="area">Sort: dimensions</option>
+    </select>
+    <button id="download">Download selected</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty">Enter a URL and hit Scrape. Results appear here as they’re found.</div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let jobId = null, poll = null, assets = [], selected = new Set();
+
+$('toggleOpts').onclick = () => {
+  const o = $('opts'); o.style.display = o.style.display === 'none' ? 'flex' : 'none';
+};
+
+$('go').onclick = start;
+$('url').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
+
+async function start(){
+  const url = $('url').value.trim();
+  if (!url) return;
+  $('go').disabled = true; $('go').textContent = 'Scraping…';
+  selected.clear(); assets = []; renderGrid();
+  $('status').classList.add('show');
+  $('empty').style.display = 'none';
+  const body = {
+    url,
+    max_pages: +$('max_pages').value,
+    max_depth: +$('max_depth').value,
+    min_dimension: +$('min_dimension').value,
+    min_kb: +$('min_kb').value,
+    include_svg: $('include_svg').checked,
+    same_domain_only: $('same_domain').checked,
+  };
+  try {
+    const r = await fetch('/api/scrape', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const j = await r.json();
+    jobId = j.job_id;
+    poll = setInterval(tick, 1200); tick();
+  } catch(e){ finish('error'); $('s_status').textContent = 'failed to start'; }
+}
+
+async function tick(){
+  if (!jobId) return;
+  const r = await fetch('/api/jobs/'+jobId);
+  const j = await r.json();
+  $('s_status').textContent = j.status;
+  $('s_status').className = j.status === 'error' ? 'err' : '';
+  $('s_pages').textContent = j.pages_crawled + '/' + j.pages_queued;
+  $('s_count').textContent = j.count;
+  const pct = j.pages_queued ? Math.min(100, Math.round(j.pages_crawled/j.pages_queued*100)) : 0;
+  $('s_bar').style.width = pct + '%';
+  $('s_log').textContent = (j.logs||[]).join('\n');
+  $('s_log').scrollTop = $('s_log').scrollHeight;
+  if (j.assets.length !== assets.length){ assets = j.assets; renderGrid(); }
+  if (j.status === 'done' || j.status === 'error') finish(j.status);
+}
+
+function finish(state){
+  clearInterval(poll); poll = null;
+  $('go').disabled = false; $('go').textContent = 'Scrape';
+  if (state === 'done') $('s_bar').style.width = '100%';
+}
+
+function fmtOptions(){
+  const fmts = [...new Set(assets.map(a=>a.format))].sort();
+  const cur = $('filterFmt').value;
+  $('filterFmt').innerHTML = '<option value="">All formats</option>' +
+    fmts.map(f=>`<option value="${f}" ${f===cur?'selected':''}>${f.toUpperCase()}</option>`).join('');
+}
+
+function renderGrid(){
+  fmtOptions();
+  const filt = $('filterFmt').value;
+  const sort = $('sortBy').value;
+  let list = assets.filter(a => !filt || a.format === filt);
+  list.sort((a,b)=> sort==='area' ? (b.width*b.height)-(a.width*a.height) : b.bytes-a.bytes);
+
+  $('toolbar').classList.toggle('show', assets.length > 0);
+  $('empty').style.display = assets.length ? 'none' : (poll ? 'none':'block');
+  if (!assets.length && !poll) $('empty').textContent = 'No images found. Try increasing pages/depth or lowering the min size.';
+
+  $('grid').innerHTML = list.map(a => {
+    const sel = selected.has(a.hash);
+    const dim = a.width && a.height ? `${a.width}×${a.height}` : a.format.toUpperCase();
+    const kb = Math.round(a.bytes/1024);
+    const src = `/cache/${jobId}/${a.filename}`;
+    return `<div class="card ${sel?'sel':''}" data-h="${a.hash}">
+      <input class="cb" type="checkbox" ${sel?'checked':''} data-h="${a.hash}"/>
+      <span class="badge">${a.format}</span>
+      <div class="thumb" data-open="${a.url}"><img loading="lazy" src="${src}" alt=""/></div>
+      <div class="meta">
+        <span class="dim">${dim} · ${kb} KB</span>
+        <a href="${a.source_page}" target="_blank" title="${a.source_page}">from ${new URL(a.source_page).pathname || '/'}</a>
+      </div>
+    </div>`;
+  }).join('');
+
+  updateCounts();
+}
+
+$('grid').addEventListener('change', e => {
+  if (e.target.classList.contains('cb')){
+    const h = e.target.dataset.h;
+    e.target.checked ? selected.add(h) : selected.delete(h);
+    e.target.closest('.card').classList.toggle('sel', e.target.checked);
+    updateCounts();
+  }
+});
+$('grid').addEventListener('click', e => {
+  const t = e.target.closest('.thumb');
+  if (t) window.open(t.dataset.open, '_blank');
+});
+
+$('selAll').onclick = () => { assets.forEach(a=>selected.add(a.hash)); renderGrid(); };
+$('selNone').onclick = () => { selected.clear(); renderGrid(); };
+$('filterFmt').onchange = renderGrid;
+$('sortBy').onchange = renderGrid;
+
+function updateCounts(){
+  $('selCount').textContent = selected.size;
+  $('totCount').textContent = assets.length;
+}
+
+$('download').onclick = async () => {
+  const hashes = [...selected];
+  if (!hashes.length){ alert('Select at least one image (or use Select all).'); return; }
+  $('download').disabled = true; $('download').textContent = 'Zipping…';
+  try {
+    const r = await fetch('/api/download', {method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({job_id:jobId, hashes})});
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'assets.zip'; a.click();
+    URL.revokeObjectURL(a.href);
+  } finally { $('download').disabled = false; $('download').textContent = 'Download selected'; }
+};
+</script>
+</body>
+</html>
